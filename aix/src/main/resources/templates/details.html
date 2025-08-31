@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <title>Course Details</title>
+    <style>
+        header {
+            background-color: rgba(255, 255, 255, 0.95);
+            padding: 15px 30px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            z-index: 1000;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            font-size: 1.8em;
+            font-weight: bold;
+            color: #ff6f61;
+            text-decoration: none;
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 20px;
+        }
+
+        .nav-links a {
+            color: #333;
+            text-decoration: none;
+            font-size: 1.1em;
+            transition: color 0.3s ease;
+        }
+
+        .nav-links a:hover {
+            color: #ff6f61;
+        }
+
+        .logout-btn {
+            background-color: #ff6f61;
+            color: white;
+            padding: 8px 15px;
+            border: none;
+            border-radius: 5px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+
+        .logout-btn:hover {
+            background-color: #ff914d;
+        }
+
+        body {
+            padding-top: 80px; /* Высота header */
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #ff6f61, #ff914d);
+            color: #fff;
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+        h1 {
+            text-align: center;
+            font-size: 2.5em;
+            margin-bottom: 20px;
+            text-shadow: 2px 2px 5px rgba(0, 0, 0, 0.3);
+        }
+
+        /* Контейнер для формы */
+        .edit-course-container {
+            background-color: rgba(255, 255, 255, 0.9);
+            border-radius: 10px;
+            box-shadow: 0px 8px 20px rgba(0, 0, 0, 0.1);
+            width: 90%;
+            max-width: 700px;
+            padding: 30px;
+            color: #333;
+        }
+
+        /* Стили для формы */
+        form {
+            display: flex;
+            flex-direction: column;
+        }
+
+        label {
+            font-size: 1.1em;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #ff6f61;
+        }
+
+        input, select, textarea {
+            padding: 10px;
+            margin-bottom: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 1em;
+            width: 100%;
+            box-sizing: border-box;
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 100px;
+        }
+
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: #ff6f61;
+            box-shadow: 0 0 5px rgba(255, 111, 97, 0.5);
+        }
+
+        /* Кнопки */
+        .form-buttons {
+            text-align: center;
+        }
+
+        button {
+            padding: 12px 25px;
+            margin: 0 10px;
+            background-color: #ff6f61;
+            color: white;
+            font-size: 1.1em;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+
+        button:hover {
+            background-color: #ff914d;
+        }
+
+        /* Адаптивность */
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 2em;
+            }
+
+            .edit-course-container {
+                padding: 20px;
+            }
+
+            label, input, select, textarea {
+                font-size: 1em;
+            }
+
+            button {
+                padding: 10px 20px;
+                font-size: 1em;
+            }
+        }
+    </style>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.5/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-SgOJa3DmI69IUzQ2PVdRZhwQ+dy64/BUtbMJw1MZ8t5HZApcHrRKUc4W0kG879m7" crossorigin="anonymous">
+</head>
+<body>
+<header>
+    <a href="/" class="logo">Courses</a>
+    <div class="nav-links">
+        <a href="/">Home</a>
+        <a href="/enrollments">Enrollments</a>
+        <a href="/instructors">Instructors</a>
+        <a href="/lessons">Lessons</a>
+        <a href="/students">Students</a>
+        <a sec:authorize="hasRole('ADMIN')" onclick="openModal()">Add New Course</a>
+
+        <a href="/user">My Profile</a>
+        <form th:action="@{'/logout'}" method="post" sec:authorize="isAuthenticated()">
+            <button type="submit" class="logout-btn">Logout</button>
+        </form>
+    </div>
+</header>
+
+<div class="edit-course-container">
+    <h1>Edit Course</h1>
+    <form th:action="@{'/admin/edit'}" method="post">
+        <input type="hidden" th:value="${course.id}" name="id">
+
+        <label for="title">Title</label>
+        <input type="text" id="title" th:value="${course.title}" name="title" >
+
+        <label for="level">Level</label>
+        <input id="level" type="text" th:value="${course.level}" name="level" >
+
+        <label for="durationWeeks">Duration (weeks)</label>
+        <input type="number" id="durationWeeks" th:value="${course.durationWeeks}" name="durationWeeks" min="1" >
+
+        <label for="price">Price</label>
+        <input type="number" id="price" th:value="${course.price}" name="price" >
+
+        <label for="startDate">Start Date</label>
+        <input type="date" id="startDate" th:value="${course.startDate}" name="startDate" >
+
+        <label for="instructor">Instructor</label>
+        <input type="text" id="instructor" th:value="${course.instructor}" name="instructor" >
+
+        <label for="description">Description</label>
+        <textarea id="description" th:text="${course.description}" name="description"></textarea>
+
+        <div class="form-buttons">
+            <button type="submit">Save Changes</button>
+        </div>
+    </form>
+    <form th:action="@{'/admin/delete'}" method="post" style="margin-top: 5px">
+        <input type="hidden" th:value="${course.id}" name="id">
+        <button type="submit">Delete Course</button>
+    </form>
+</div>
+</body>
+</html>

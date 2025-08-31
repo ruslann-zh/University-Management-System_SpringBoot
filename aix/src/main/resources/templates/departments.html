@@ -1,0 +1,204 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+  <title>Departments</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.5/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-SgOJa3DmI69IUzQ2PVdRZhwQ+dy64/BUtbMJw1MZ8t5HZApcHrRKUc4W0kG879m7" crossorigin="anonymous">
+  <style>
+    body { padding: 20px; font-family: Arial, sans-serif; }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 10px 20px; background-color: #f8f9fa; }
+    .logo { font-size: 1.5em; font-weight: bold; text-decoration: none; color: #007bff; }
+    .nav-links { display: flex; gap: 15px; align-items: center; }
+    .nav-links a { text-decoration: none; color: #007bff; }
+    .nav-links a:hover { text-decoration: underline; }
+    .logout-btn { background-color: #dc3545; color: white; border: none; padding: 5px 10px; border-radius: 5px; cursor: pointer; }
+    .departments-container { max-width: 1200px; margin: 20px auto; }
+    .search-sort-container { display: flex; justify-content: space-between; margin-bottom: 20px; }
+    .search-container input { padding: 8px; width: 300px; border: 1px solid #ccc; border-radius: 5px; }
+    .sort-container select { padding: 8px; border: 1px solid #ccc; border-radius: 5px; margin-left: 10px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 10px; text-align: left; border-bottom: 1px solid #ddd; }
+    th { background-color: #f2f2f2; }
+    .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); justify-content: center; align-items: center; }
+    .modal-content { background-color: white; padding: 20px; border-radius: 5px; width: 500px; }
+    .close-btn { float: right; font-size: 1.5em; cursor: pointer; }
+    .modal-form label { display: block; margin: 10px 0 5px; }
+    .modal-form input, .modal-form select, .modal-form textarea { width: 100%; padding: 8px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 5px; }
+    .form-buttons { display: flex; gap: 10px; }
+    .form-buttons button { padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; }
+    .form-buttons button[type="submit"] { background-color: #007bff; color: white; }
+    .form-buttons button[type="button"] { background-color: #6c757d; color: white; }
+  </style>
+</head>
+<body>
+<header>
+  <a href="#" class="logo">University</a>
+  <div class="nav-links">
+    <a href="/faculties">Faculties</a>
+    <a href="/departments">Departments</a>
+    <a href="/teachers">Teachers</a>
+    <a href="/students">Students</a>
+    <a sec:authorize="hasRole('ADMIN')" class="btn btn-link" onclick="openModal()">Add New Department</a>
+    <div id="addDepartmentModal" class="modal" sec:authorize="hasRole('ADMIN')">
+      <div class="modal-content">
+        <span class="close-btn" onclick="closeModal()">×</span>
+        <h2>Add New Department</h2>
+        <form th:action="@{'/admin/departments/add'}" method="post" class="modal-form">
+          <label for="departmentName">Department Name</label>
+          <input type="text" id="departmentName" name="departmentName" required>
+          <label for="facultyId">Faculty</label>
+          <select id="facultyId" name="facultyId" required>
+            <option th:each="faculty : ${faculties}" th:value="${faculty.facultyId}" th:text="${faculty.facultyName}"></option>
+          </select>
+          <div class="form-buttons">
+            <button type="submit">Add Department</button>
+            <button type="button" onclick="closeModal()">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+    <form th:action="@{'/logout'}" method="post" sec:authorize="isAuthenticated()">
+      <button type="submit" class="logout-btn">Logout</button>
+    </form>
+  </div>
+</header>
+<div class="departments-container">
+  <h1>Departments</h1>
+  <div class="search-sort-container">
+    <div class="search-container">
+      <input type="text" id="searchInput" placeholder="Search by department name or faculty..." onkeyup="filterDepartments()">
+    </div>
+    <div class="sort-container">
+      <select id="sortBy" onchange="sortDepartments()">
+        <option value="departmentName">Sort by Department Name</option>
+        <option value="facultyName">Sort by Faculty</option>
+      </select>
+      <select id="sortDir" onchange="sortDepartments()">
+        <option value="asc">Ascending</option>
+        <option value="desc">Descending</option>
+      </select>
+    </div>
+  </div>
+  <table id="departmentsTable">
+    <thead>
+    <tr>
+      <th>ID</th>
+      <th>Department Name</th>
+      <th>Faculty</th>
+      <th sec:authorize="hasRole('ADMIN')">Edit</th>
+    </tr>
+    </thead>
+    <tbody id="departmentsTableBody">
+    <tr th:each="department : ${departments}">
+      <td th:text="${department.departmentId}"></td>
+      <td th:text="${department.departmentName}"></td>
+      <td th:text="${department.faculty.facultyName}"></td>
+      <td sec:authorize="hasRole('ADMIN')">
+        <a class="btn btn-secondary" th:href="@{'/admin/departments/details/' + ${department.departmentId}}">Edit</a>
+      </td>
+    </tr>
+    </tbody>
+  </table>
+</div>
+<script>
+  const tableBody = document.getElementById('departmentsTableBody');
+  const originalRows = Array.from(tableBody.getElementsByTagName('tr'));
+
+  function filterDepartments() {
+    const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+    const rows = originalRows.filter(row => {
+      const departmentName = row.cells[1].textContent.toLowerCase();
+      const facultyName = row.cells[2].textContent.toLowerCase();
+      return departmentName.includes(searchTerm) || facultyName.includes(searchTerm);
+    });
+
+    tableBody.innerHTML = '';
+    rows.forEach(row => tableBody.appendChild(row));
+    sortDepartments();
+  }
+
+  function sortDepartments() {
+    const sortBy = document.getElementById('sortBy').value;
+    const sortDir = document.getElementById('sortDir').value;
+    const rows = Array.from(tableBody.getElementsByTagName('tr'));
+
+    const fieldToIndex = {
+      'departmentName': 1,
+      'facultyName': 2
+    };
+
+    const columnIndex = fieldToIndex[sortBy];
+
+    rows.sort((rowA, rowB) => {
+      let valueA = rowA.cells[columnIndex].textContent.toLowerCase();
+      let valueB = rowB.cells[columnIndex].textContent.toLowerCase();
+
+      if (sortDir === 'asc') {
+        return valueA > valueB ? 1 : -1;
+      } else {
+        return valueA < valueB ? 1 : -1;
+      }
+    });
+
+    tableBody.innerHTML = '';
+    rows.forEach(row => tableBody.appendChild(row));
+  }
+
+  function openModal() {
+    document.getElementById('addDepartmentModal').style.display = 'flex';
+  }
+
+  function closeModal() {
+    document.getElementById('addDepartmentModal').style.display = 'none';
+  }
+
+  window.onclick = function(event) {
+    const modal = document.getElementById('addDepartmentModal');
+    if (event.target === modal) {
+      modal.style.display = 'none';
+    }
+  }
+
+  sortDepartments();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.5/dist/js/bootstrap.bundle.min.js" integrity="sha384-k6d4wzSIapyDyv1kpU366/PK5hCdSbCRGRCMv+eplOQJWyd1fbcAu9OCUj5zNLiq" crossorigin="anonymous"></script>
+</body>
+</html>

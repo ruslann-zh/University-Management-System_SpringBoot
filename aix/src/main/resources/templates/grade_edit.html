@@ -1,0 +1,102 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+  <title>Edit Grade</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.5/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-SgOJa3DmI69IUzQ2PVdRZhwQ+dy64/BUtbMJw1MZ8t5HZApcHrRKUc4W0kG879m7" crossorigin="anonymous">
+  <style>
+    body { padding: 20px; font-family: Arial, sans-serif; }
+    header { display: flex; justify-content: space-between; align-items: center; padding: 10px 20px; background-color: #f8f9fa; }
+    .logo { font-size: 1.5em; font-weight: bold; text-decoration: none; color: #007bff; }
+    .nav-links { display: flex; gap: 15px; align-items: center; }
+    .nav-links a { text-decoration: none; color: #007bff; }
+    .nav-links a:hover { text-decoration: underline; }
+    .logout-btn { background-color: #dc3545; color: white; border: none; padding: 5px 10px; border-radius: 5px; cursor: pointer; }
+    .edit-container { max-width: 600px; margin: 20px auto; }
+    .edit-form label { display: block; margin: 10px 0 5px; }
+    .edit-form input, .edit-form select { width: 100%; padding: 8px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 5px; }
+    .form-buttons { display: flex; gap: 10px; }
+    .form-buttons button { padding: 10px 20px; border: none; border-radius: 5px; cursor: pointer; }
+    .form-buttons button[type="submit"] { background-color: #007bff; color: white; }
+    .form-buttons button[type="button"] { background-color: #6c757d; color: white; }
+    .delete-btn { background-color: #dc3545; color: white; }
+  </style>
+</head>
+<body>
+<header>
+  <a href="#" class="logo">University</a>
+  <div class="nav-links">
+    <a href="/faculties">Faculties</a>
+    <a href="/departments">Departments</a>
+    <a href="/teachers">Teachers</a>
+    <a href="/students">Students</a>
+    <a href="/courses">Courses</a>
+    <a href="/grades">Grades</a>
+    <form th:action="@{'/logout'}" method="post" sec:authorize="isAuthenticated()">
+      <button type="submit" class="logout-btn">Logout</button>
+    </form>
+  </div>
+</header>
+<div class="edit-container">
+  <h1>Edit Grade</h1>
+  <form th:action="@{'/admin/grades/update/' + ${grade.gradeId}}" method="post" class="edit-form" sec:authorize="hasRole('ADMIN')">
+    <label for="studentId">Student</label>
+    <select id="studentId" name="studentId" required>
+      <option th:each="student : ${students}" th:value="${student.studentId}" th:text="${student.firstName + ' ' + student.lastName}" th:selected="${student.studentId == grade.student.studentId}"></option>
+    </select>
+    <label for="courseId">Course</label>
+    <select id="courseId" name="courseId" required>
+      <option th:each="course : ${courses}" th:value="${course.course 감사합니다Id}" th:text="${course.courseName}" th:selected="${course.courseId == grade.course.courseId}"></option>
+    </select>
+    <label for="grade">Grade (0-10)</label>
+    <input type="number" id="grade" name="grade" min="0" max="10" step="0.01" th:value="${grade.grade}" required>
+    <label for="examDate">Exam Date</label>
+    <input type="date" id="examDate" name="examDate" th:value="${grade.examDate}" required>
+    <div class="form-buttons">
+      <button type="submit">Update Grade</button>
+      <a th:href="@{'/grades'}" class="form-buttons"><button type="button">Cancel</button></a>
+      <a th:href="@{'/admin/grades/delete/' + ${grade.gradeId}}" class="form-buttons"><button type="button" class="delete-btn">Delete Grade</button></a>
+    </div>
+  </form>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.5/dist/js/bootstrap.bundle.min.js" integrity="sha384-k6d4wzSIapyDyv1kpU366/PK5hCdSbCRGRCMv+eplOQJWyd1fbcAu9OCUj5zNLiq" crossorigin="anonymous"></script>
+</body>
+</html>
